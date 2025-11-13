@@ -25,9 +25,9 @@ else:
             self,
             status: str,
             headers: list[tuple[str, str]],
-            exc_info: _OptExcInfo | None = ...,
+            exc_info: _OptExcInfo | None,
             # /,
-        ) -> Callable[[bytes], object]: ...  # pragma: no cover
+        ) -> Callable[[bytes], object]: ...
 
     WSGIEnvironment = dict[str, Any]
     WSGIApplication = Callable[[WSGIEnvironment, StartResponse], Iterable[bytes]]
