@@ -154,22 +154,6 @@ def get_environ_v1(
         # may be None when testing on console
         single_headers = event.get("headers") or {}
         headers = {key: [value] for key, value in single_headers.items()}
-    for key, values in headers.items():
-        key = key.upper().replace("-", "_")
-
-        if key == "CONTENT_TYPE":
-            environ["CONTENT_TYPE"] = values[-1]
-        elif key == "HOST":
-            environ["SERVER_NAME"] = values[-1]
-        elif key == "X_FORWARDED_FOR":
-            environ["REMOTE_ADDR"] = values[-1].split(", ")[0]
-        elif key == "X_FORWARDED_PROTO":
-            environ["wsgi.url_scheme"] = values[-1]
-        elif key == "X_FORWARDED_PORT":
-            environ["SERVER_PORT"] = values[-1]
-
-        # Multi-value headers accumulate with ","
-        environ["HTTP_" + key] = ",".join(values)
 
     if "requestContext" in event:
         environ["apig_wsgi.request_context"] = event["requestContext"]
