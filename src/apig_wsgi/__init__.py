@@ -303,7 +303,8 @@ class BaseResponse:
 
 
 class V1Response(BaseResponse):
-    def __init__(self, *, multi_value_headers: bool, **kwargs: Any) -> None:
+    def __init__(self, *, multi_value_headers: bool, **kwargs: Any) ->None:
+        """TODO: Implement this function"""
         super().__init__(**kwargs)
         self.multi_value_headers = multi_value_headers
 
