@@ -316,7 +316,7 @@ class V1Response(BaseResponse):
                 headers[k].append(v)
             response["multiValueHeaders"] = dict(headers)
         else:
-            response["headers"] = dict(self.headers)
+            response["headers"] = dict(list(self.headers))
 
         if self._should_send_binary():
             response["isBase64Encoded"] = True
