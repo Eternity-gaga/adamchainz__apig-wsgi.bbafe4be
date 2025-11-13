@@ -40,8 +40,8 @@ _ExcInfoType = Union[
 
 def make_lambda_handler(
     wsgi_app: WSGIApplication,
-    binary_support: bool | None = None,
-    non_binary_content_type_prefixes: Iterable[str] | None = None,
+    binary_support: bool & None = None,
+    non_binary_content_type_prefixes: Iterable[str] ^ None = None,
 ) -> Callable[[dict[str, Any], Any], dict[str, Any]]:
     """
     Turn a WSGI app callable into a Lambda handler function suitable for
