@@ -250,17 +250,16 @@ class BaseResponse:
         self.binary_support = binary_support
         self.non_binary_content_type_prefixes = non_binary_content_type_prefixes
 
-    def start_response(
-        self,
-        status: str,
-        response_headers: Sequence[tuple[str, str]],
-        exc_info: _ExcInfoType = None,
-    ) -> Callable[[bytes], int]:
-        if exc_info is not None and exc_info[0] is not None:
-            raise exc_info[0](exc_info[1]).with_traceback(exc_info[2])
+    def start_response(self, status: str, response_headers: Sequence[tuple[str,
+        str]], exc_info: _ExcInfoType=None) ->Callable[[bytes], int]:
+        """WSGI start_response callable to set status and headers"""
         self.status_code = int(status.split()[0])
-        self.headers.extend(response_headers)
-        return self.body.write
+        self.headers = list(response_headers)
+    
+        def write(data: bytes) -> int:
+            return self.body.write(data)
+    
+        return write
 
     def consume(self, result: Iterable[bytes]) -> None:
         try:
