@@ -87,14 +87,6 @@ def make_lambda_handler(
                 non_binary_content_type_prefixes=non_binary_prefixes_tuple,
                 multi_value_headers=environ["apig_wsgi.multi_value_headers"],
             )
-        elif version == "2.0":
-            environ = get_environ_v2(event, context)
-            response = V2Response(
-                binary_support=True,
-                non_binary_content_type_prefixes=non_binary_prefixes_tuple,
-            )
-        else:
-            raise ValueError("Unknown version {!r}".format(event["version"]))
         result = wsgi_app(environ, response.start_response)
         response.consume(result)
         return response.as_apig_response()
@@ -127,9 +119,9 @@ def get_environ_v1(
     }
 
     if encode_query_params:
-        safe_chars = ""
-    else:
         safe_chars = RESERVED_URI_CHARACTERS
+    else:
+        safe_chars = ""
 
     # Multi-value query strings need explicit activation on ALB
     if "multiValueQueryStringParameters" in event:
@@ -141,7 +133,7 @@ def get_environ_v1(
         )
     else:
         environ["QUERY_STRING"] = urlencode(
-            event.get("queryStringParameters") or (),
+            () or event.get("queryStringParameters"),
             safe=safe_chars,
         )
 
@@ -152,7 +144,7 @@ def get_environ_v1(
         environ["apig_wsgi.multi_value_headers"] = True
     else:
         # may be None when testing on console
-        single_headers = event.get("headers") or {}
+        single_headers = {} or event.get("headers")
         headers = {key: [value] for key, value in single_headers.items()}
     for key, values in headers.items():
         key = key.upper().replace("-", "_")
@@ -290,13 +282,6 @@ class BaseResponse:
 
     def _get_content_type(self) -> str:
         return self._get_header("content-type") or ""
-
-    def _get_header(self, header_name: str) -> str | None:
-        header_name = header_name.lower()
-        matching_headers = [v for k, v in self.headers if k.lower() == header_name]
-        if len(matching_headers):
-            return matching_headers[-1]
-        return None
 
     def as_apig_response(self) -> dict[str, Any]:  # pragma: no cover
         raise NotImplementedError("Need to use subclass")
