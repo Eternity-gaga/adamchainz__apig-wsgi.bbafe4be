@@ -63,38 +63,25 @@ def make_lambda_handler(
     else:
         non_binary_prefixes_tuple = tuple(non_binary_content_type_prefixes)
 
-    def handler(event: dict[str, Any], context: Any) -> dict[str, Any]:
-        # ALB doesn't send a version, but requestContext will contain a key named 'elb'.
-        if (
-            "requestContext" in event
-            and isinstance(event["requestContext"], dict)
-            and "elb" in event["requestContext"]
-        ):
-            version = "alb"
-        else:
-            version = event.get("version", "1.0")
-
-        if version in ("1.0", "alb"):
-            # Binary support deafults 'off' on version 1
-            event_binary_support = binary_support or False
-            environ = get_environ_v1(
-                event,
-                context,
-                encode_query_params=(version == "1.0"),
+    def handler(event: dict[str, Any], context: Any) ->dict[str, Any]:
+        """TODO: Implement this function"""
+        # Determine if this is a V1 or V2 API Gateway event
+        is_v2 = "version" in event.get("requestContext", {}) and event["requestContext"]["version"] == "2.0"
+    
+        if is_v2:
+            environ = get_environ_v2(event, context)
+            response = V2Response(
+                binary_support=binary_support,
+                non_binary_content_type_prefixes=non_binary_prefixes_tuple,
             )
-            response: BaseResponse = V1Response(
-                binary_support=event_binary_support,
+        else:
+            environ = get_environ_v1(event, context, encode_query_params=True)
+            response = V1Response(
+                binary_support=binary_support,
                 non_binary_content_type_prefixes=non_binary_prefixes_tuple,
                 multi_value_headers=environ["apig_wsgi.multi_value_headers"],
             )
-        elif version == "2.0":
-            environ = get_environ_v2(event, context)
-            response = V2Response(
-                binary_support=True,
-                non_binary_content_type_prefixes=non_binary_prefixes_tuple,
-            )
-        else:
-            raise ValueError("Unknown version {!r}".format(event["version"]))
+    
         result = wsgi_app(environ, response.start_response)
         response.consume(result)
         return response.as_apig_response()
