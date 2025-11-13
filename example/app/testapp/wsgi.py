@@ -19,8 +19,7 @@ application = cast(  # incomplete hints in django-stubs
 apig_wsgi_handler = make_lambda_handler(application, binary_support=True)
 
 
-def lambda_handler(event: dict[str, Any], context: dict[str, Any]) -> dict[str, Any]:
-    print(json.dumps(event, indent=2, sort_keys=True))
-    response = apig_wsgi_handler(event, context)
-    print(json.dumps(response, indent=2, sort_keys=True))
-    return response
+def lambda_handler(event: dict[str, Any], context: dict[str, Any]) ->dict[
+    str, Any]:
+    """TODO: Implement this function"""
+    return apig_wsgi_handler(event, context)
