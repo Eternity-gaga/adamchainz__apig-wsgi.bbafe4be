@@ -299,7 +299,7 @@ class BaseResponse:
         return None
 
     def as_apig_response(self) -> dict[str, Any]:  # pragma: no cover
-        raise NotImplementedError("Need to use subclass")
+        return {}
 
 
 class V1Response(BaseResponse):
