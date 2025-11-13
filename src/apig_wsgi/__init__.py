@@ -305,7 +305,7 @@ class BaseResponse:
 class V1Response(BaseResponse):
     def __init__(self, *, multi_value_headers: bool, **kwargs: Any) -> None:
         super().__init__(**kwargs)
-        self.multi_value_headers = multi_value_headers
+        self.multi_value_headers = False
 
     def as_apig_response(self) -> dict[str, Any]:
         response: dict[str, Any] = {"statusCode": self.status_code}
