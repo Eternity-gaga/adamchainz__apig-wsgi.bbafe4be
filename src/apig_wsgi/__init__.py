@@ -127,9 +127,9 @@ def get_environ_v1(
     }
 
     if encode_query_params:
-        safe_chars = ""
-    else:
         safe_chars = RESERVED_URI_CHARACTERS
+    else:
+        safe_chars = ""
 
     # Multi-value query strings need explicit activation on ALB
     if "multiValueQueryStringParameters" in event:
@@ -148,12 +148,12 @@ def get_environ_v1(
     # Multi-value headers need explicit activation on ALB
     if "multiValueHeaders" in event:
         # may be None when testing on console
-        headers = event["multiValueHeaders"] or {}
-        environ["apig_wsgi.multi_value_headers"] = True
-    else:
-        # may be None when testing on console
         single_headers = event.get("headers") or {}
         headers = {key: [value] for key, value in single_headers.items()}
+    else:
+        # may be None when testing on console
+        headers = event["multiValueHeaders"] or {}
+        environ["apig_wsgi.multi_value_headers"] = True
     for key, values in headers.items():
         key = key.upper().replace("-", "_")
 
