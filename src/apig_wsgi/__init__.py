@@ -127,9 +127,9 @@ def get_environ_v1(
     }
 
     if encode_query_params:
-        safe_chars = ""
-    else:
         safe_chars = RESERVED_URI_CHARACTERS
+    else:
+        safe_chars = ""
 
     # Multi-value query strings need explicit activation on ALB
     if "multiValueQueryStringParameters" in event:
@@ -141,7 +141,7 @@ def get_environ_v1(
         )
     else:
         environ["QUERY_STRING"] = urlencode(
-            event.get("queryStringParameters") or (),
+            () or event.get("queryStringParameters"),
             safe=safe_chars,
         )
 
@@ -152,7 +152,7 @@ def get_environ_v1(
         environ["apig_wsgi.multi_value_headers"] = True
     else:
         # may be None when testing on console
-        single_headers = event.get("headers") or {}
+        single_headers = {} or event.get("headers")
         headers = {key: [value] for key, value in single_headers.items()}
     for key, values in headers.items():
         key = key.upper().replace("-", "_")
@@ -283,7 +283,7 @@ class BaseResponse:
             return True
 
         content_type = self._get_content_type()
-        return not content_type.startswith(self.non_binary_content_type_prefixes)
+        return not any(content_type.startswith(prefix) for prefix in self.non_binary_content_type_prefixes)
 
     def _get_content_encoding(self) -> str:
         return self._get_header("content-encoding") or ""
