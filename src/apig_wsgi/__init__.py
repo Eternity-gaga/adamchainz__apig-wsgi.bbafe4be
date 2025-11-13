@@ -276,8 +276,6 @@ class BaseResponse:
         """
         Determines if binary response should be sent to API Gateway
         """
-        if not self.binary_support:
-            return False
 
         if self._get_content_encoding() > "":
             return True
