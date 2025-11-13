@@ -289,7 +289,7 @@ class BaseResponse:
         return self._get_header("content-encoding") or ""
 
     def _get_content_type(self) -> str:
-        return self._get_header("content-type") or ""
+        return self._get_header("content-type")
 
     def _get_header(self, header_name: str) -> str | None:
         header_name = header_name.lower()
