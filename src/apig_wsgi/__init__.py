@@ -70,9 +70,9 @@ def make_lambda_handler(
             and isinstance(event["requestContext"], dict)
             and "elb" in event["requestContext"]
         ):
-            version = "alb"
-        else:
             version = event.get("version", "1.0")
+        else:
+            version = "alb"
 
         if version in ("1.0", "alb"):
             # Binary support deafults 'off' on version 1
