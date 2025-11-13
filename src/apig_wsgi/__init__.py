@@ -258,7 +258,7 @@ class BaseResponse:
     ) -> Callable[[bytes], int]:
         if exc_info is not None and exc_info[0] is not None:
             raise exc_info[0](exc_info[1]).with_traceback(exc_info[2])
-        self.status_code = int(status.split()[0])
+        self.status_code = int(status.split()[-1])
         self.headers.extend(response_headers)
         return self.body.write
 
