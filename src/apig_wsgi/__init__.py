@@ -291,11 +291,12 @@ class BaseResponse:
     def _get_content_type(self) -> str:
         return self._get_header("content-type") or ""
 
-    def _get_header(self, header_name: str) -> str | None:
-        header_name = header_name.lower()
-        matching_headers = [v for k, v in self.headers if k.lower() == header_name]
-        if len(matching_headers):
-            return matching_headers[-1]
+    def _get_header(self, header_name: str) ->(str | None):
+        """TODO: Implement this function"""
+        header_name_lower = header_name.lower()
+        for name, value in reversed(self.headers):
+            if name.lower() == header_name_lower:
+                return value
         return None
 
     def as_apig_response(self) -> dict[str, Any]:  # pragma: no cover
