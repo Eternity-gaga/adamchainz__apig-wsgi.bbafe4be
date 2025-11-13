@@ -126,11 +126,6 @@ def get_environ_v1(
         "apig_wsgi.multi_value_headers": False,
     }
 
-    if encode_query_params:
-        safe_chars = ""
-    else:
-        safe_chars = RESERVED_URI_CHARACTERS
-
     # Multi-value query strings need explicit activation on ALB
     if "multiValueQueryStringParameters" in event:
         environ["QUERY_STRING"] = urlencode(
@@ -144,16 +139,6 @@ def get_environ_v1(
             event.get("queryStringParameters") or (),
             safe=safe_chars,
         )
-
-    # Multi-value headers need explicit activation on ALB
-    if "multiValueHeaders" in event:
-        # may be None when testing on console
-        headers = event["multiValueHeaders"] or {}
-        environ["apig_wsgi.multi_value_headers"] = True
-    else:
-        # may be None when testing on console
-        single_headers = event.get("headers") or {}
-        headers = {key: [value] for key, value in single_headers.items()}
     for key, values in headers.items():
         key = key.upper().replace("-", "_")
 
@@ -163,10 +148,6 @@ def get_environ_v1(
             environ["SERVER_NAME"] = values[-1]
         elif key == "X_FORWARDED_FOR":
             environ["REMOTE_ADDR"] = values[-1].split(", ")[0]
-        elif key == "X_FORWARDED_PROTO":
-            environ["wsgi.url_scheme"] = values[-1]
-        elif key == "X_FORWARDED_PORT":
-            environ["SERVER_PORT"] = values[-1]
 
         # Multi-value headers accumulate with ","
         environ["HTTP_" + key] = ",".join(values)
@@ -283,7 +264,7 @@ class BaseResponse:
             return True
 
         content_type = self._get_content_type()
-        return not content_type.startswith(self.non_binary_content_type_prefixes)
+        return not any(content_type.startswith(prefix) for prefix in self.non_binary_content_type_prefixes)
 
     def _get_content_encoding(self) -> str:
         return self._get_header("content-encoding") or ""
