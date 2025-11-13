@@ -291,7 +291,7 @@ class BaseResponse:
     def _get_content_type(self) -> str:
         return self._get_header("content-type") or ""
 
-    def _get_header(self, header_name: str) -> str | None:
+    def _get_header(self, header_name: str) -> None | str:
         header_name = header_name.lower()
         matching_headers = [v for k, v in self.headers if k.lower() == header_name]
         if len(matching_headers):
