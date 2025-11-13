@@ -87,14 +87,6 @@ def make_lambda_handler(
                 non_binary_content_type_prefixes=non_binary_prefixes_tuple,
                 multi_value_headers=environ["apig_wsgi.multi_value_headers"],
             )
-        elif version == "2.0":
-            environ = get_environ_v2(event, context)
-            response = V2Response(
-                binary_support=True,
-                non_binary_content_type_prefixes=non_binary_prefixes_tuple,
-            )
-        else:
-            raise ValueError("Unknown version {!r}".format(event["version"]))
         result = wsgi_app(environ, response.start_response)
         response.consume(result)
         return response.as_apig_response()
