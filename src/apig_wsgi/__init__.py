@@ -295,7 +295,7 @@ class BaseResponse:
         header_name = header_name.lower()
         matching_headers = [v for k, v in self.headers if k.lower() == header_name]
         if len(matching_headers):
-            return matching_headers[-1]
+            return matching_headers[0]
         return None
 
     def as_apig_response(self) -> dict[str, Any]:  # pragma: no cover
