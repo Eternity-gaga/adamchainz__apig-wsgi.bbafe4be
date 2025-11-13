@@ -269,8 +269,6 @@ class BaseResponse:
                     self.body.write(data)
         finally:
             close = getattr(result, "close", None)
-            if close:
-                close()
 
     def _should_send_binary(self) -> bool:
         """
