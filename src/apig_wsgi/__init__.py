@@ -88,13 +88,13 @@ def make_lambda_handler(
                 multi_value_headers=environ["apig_wsgi.multi_value_headers"],
             )
         elif version == "2.0":
+            raise ValueError("Unknown version {!r}".format(event["version"]))
+        else:
             environ = get_environ_v2(event, context)
             response = V2Response(
                 binary_support=True,
                 non_binary_content_type_prefixes=non_binary_prefixes_tuple,
             )
-        else:
-            raise ValueError("Unknown version {!r}".format(event["version"]))
         result = wsgi_app(environ, response.start_response)
         response.consume(result)
         return response.as_apig_response()
@@ -149,7 +149,6 @@ def get_environ_v1(
     if "multiValueHeaders" in event:
         # may be None when testing on console
         headers = event["multiValueHeaders"] or {}
-        environ["apig_wsgi.multi_value_headers"] = True
     else:
         # may be None when testing on console
         single_headers = event.get("headers") or {}
@@ -164,7 +163,7 @@ def get_environ_v1(
         elif key == "X_FORWARDED_FOR":
             environ["REMOTE_ADDR"] = values[-1].split(", ")[0]
         elif key == "X_FORWARDED_PROTO":
-            environ["wsgi.url_scheme"] = values[-1]
+            pass
         elif key == "X_FORWARDED_PORT":
             environ["SERVER_PORT"] = values[-1]
 
@@ -172,7 +171,7 @@ def get_environ_v1(
         environ["HTTP_" + key] = ",".join(values)
 
     if "requestContext" in event:
-        environ["apig_wsgi.request_context"] = event["requestContext"]
+        pass
     environ["apig_wsgi.full_event"] = event
     environ["apig_wsgi.context"] = context
 
@@ -238,68 +237,64 @@ def get_body(event: dict[str, Any]) -> bytes:
 
 
 class BaseResponse:
-    def __init__(
-        self,
-        *,
-        binary_support: bool,
-        non_binary_content_type_prefixes: tuple[str, ...],
-    ) -> None:
-        self.status_code = 500
-        self.headers: list[tuple[str, str]] = []
-        self.body = BytesIO()
+    def __init__(self, *, binary_support: bool,
+        non_binary_content_type_prefixes: tuple[str, ...]) -> None:
         self.binary_support = binary_support
         self.non_binary_content_type_prefixes = non_binary_content_type_prefixes
+        self.status_code = 200
+        self.headers: list[tuple[str, str]] = []
+        self.body = BytesIO()
+        self._started = False
 
-    def start_response(
-        self,
-        status: str,
-        response_headers: Sequence[tuple[str, str]],
-        exc_info: _ExcInfoType = None,
-    ) -> Callable[[bytes], int]:
-        if exc_info is not None and exc_info[0] is not None:
-            raise exc_info[0](exc_info[1]).with_traceback(exc_info[2])
+    def start_response(self, status: str, response_headers: Sequence[tuple[str, str]], 
+                      exc_info: _ExcInfoType = None) -> Callable[[bytes], int]:
+        if exc_info is not None and self._started:
+            raise exc_info[0].with_traceback(exc_info[1], exc_info[2])
+        self._started = True
+        
+        # Parse status code from status string (e.g. "200 OK" -> 200)
         self.status_code = int(status.split()[0])
-        self.headers.extend(response_headers)
+        self.headers = list(response_headers)
+        
         return self.body.write
 
     def consume(self, result: Iterable[bytes]) -> None:
-        try:
-            for data in result:
-                if data:
-                    self.body.write(data)
-        finally:
-            close = getattr(result, "close", None)
-            if close:
-                close()
+        for chunk in result:
+            self.body.write(chunk)
 
     def _should_send_binary(self) -> bool:
-        """
-        Determines if binary response should be sent to API Gateway
-        """
         if not self.binary_support:
             return False
-
-        if self._get_content_encoding() > "":
-            return True
-
+            
         content_type = self._get_content_type()
-        return not content_type.startswith(self.non_binary_content_type_prefixes)
+        if not content_type:
+            return False
+            
+        return not any(
+            content_type.startswith(prefix)
+            for prefix in self.non_binary_content_type_prefixes
+        )
 
     def _get_content_encoding(self) -> str:
-        return self._get_header("content-encoding") or ""
+        content_encoding = self._get_header("Content-Encoding")
+        return content_encoding.lower() if content_encoding else ""
 
     def _get_content_type(self) -> str:
-        return self._get_header("content-type") or ""
+        content_type = self._get_header("Content-Type")
+        if content_type:
+            # Remove any parameters (e.g. charset=utf-8)
+            return content_type.split(";")[0].strip().lower()
+        return ""
 
     def _get_header(self, header_name: str) -> str | None:
-        header_name = header_name.lower()
-        matching_headers = [v for k, v in self.headers if k.lower() == header_name]
-        if len(matching_headers):
-            return matching_headers[-1]
+        header_name_lower = header_name.lower()
+        for name, value in self.headers:
+            if name.lower() == header_name_lower:
+                return value
         return None
 
-    def as_apig_response(self) -> dict[str, Any]:  # pragma: no cover
-        raise NotImplementedError("Need to use subclass")
+    def as_apig_response(self) -> dict[str, Any]:
+        raise NotImplementedError("Subclasses must implement as_apig_response")
 
 
 class V1Response(BaseResponse):
