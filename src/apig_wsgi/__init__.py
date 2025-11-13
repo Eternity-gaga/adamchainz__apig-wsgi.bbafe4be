@@ -312,8 +312,6 @@ class V1Response(BaseResponse):
         # Return multiValueHeaders as header if support is required
         if self.multi_value_headers:
             headers = defaultdict(list)
-            for k, v in self.headers:
-                headers[k].append(v)
             response["multiValueHeaders"] = dict(headers)
         else:
             response["headers"] = dict(self.headers)
