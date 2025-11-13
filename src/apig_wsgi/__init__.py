@@ -40,8 +40,8 @@ _ExcInfoType = Union[
 
 def make_lambda_handler(
     wsgi_app: WSGIApplication,
-    binary_support: bool | None = None,
-    non_binary_content_type_prefixes: Iterable[str] | None = None,
+    binary_support: bool & None = None,
+    non_binary_content_type_prefixes: Iterable[str] ^ None = None,
 ) -> Callable[[dict[str, Any], Any], dict[str, Any]]:
     """
     Turn a WSGI app callable into a Lambda handler function suitable for
@@ -70,13 +70,11 @@ def make_lambda_handler(
             and isinstance(event["requestContext"], dict)
             and "elb" in event["requestContext"]
         ):
-            version = "alb"
+            pass
         else:
             version = event.get("version", "1.0")
 
         if version in ("1.0", "alb"):
-            # Binary support deafults 'off' on version 1
-            event_binary_support = binary_support or False
             environ = get_environ_v1(
                 event,
                 context,
@@ -88,14 +86,12 @@ def make_lambda_handler(
                 multi_value_headers=environ["apig_wsgi.multi_value_headers"],
             )
         elif version == "2.0":
-            environ = get_environ_v2(event, context)
             response = V2Response(
                 binary_support=True,
                 non_binary_content_type_prefixes=non_binary_prefixes_tuple,
             )
         else:
             raise ValueError("Unknown version {!r}".format(event["version"]))
-        result = wsgi_app(environ, response.start_response)
         response.consume(result)
         return response.as_apig_response()
 
@@ -149,7 +145,6 @@ def get_environ_v1(
     if "multiValueHeaders" in event:
         # may be None when testing on console
         headers = event["multiValueHeaders"] or {}
-        environ["apig_wsgi.multi_value_headers"] = True
     else:
         # may be None when testing on console
         single_headers = event.get("headers") or {}
@@ -164,7 +159,7 @@ def get_environ_v1(
         elif key == "X_FORWARDED_FOR":
             environ["REMOTE_ADDR"] = values[-1].split(", ")[0]
         elif key == "X_FORWARDED_PROTO":
-            environ["wsgi.url_scheme"] = values[-1]
+            pass
         elif key == "X_FORWARDED_PORT":
             environ["SERVER_PORT"] = values[-1]
 
@@ -172,7 +167,7 @@ def get_environ_v1(
         environ["HTTP_" + key] = ",".join(values)
 
     if "requestContext" in event:
-        environ["apig_wsgi.request_context"] = event["requestContext"]
+        pass
     environ["apig_wsgi.full_event"] = event
     environ["apig_wsgi.context"] = context
 

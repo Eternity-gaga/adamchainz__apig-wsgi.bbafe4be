@@ -21,13 +21,19 @@ else:
     class StartResponse(Protocol):
         """start_response() callable as defined in PEP 3333"""
 
-        def __call__(
-            self,
-            status: str,
-            headers: list[tuple[str, str]],
-            exc_info: _OptExcInfo | None = ...,
-            # /,
-        ) -> Callable[[bytes], object]: ...  # pragma: no cover
+        def __call__(self, status: str, headers: list[tuple[str, str]],
+            exc_info: (_OptExcInfo | None)=...) -> Callable[[bytes], object]:
+            """Start the HTTP response.
+        
+            Args:
+                status: HTTP status string like '200 OK'
+                headers: List of (header_name, header_value) tuples
+                exc_info: Optional exception information
+            
+            Returns:
+                A write callable that takes bytes and returns None or similar
+            """
+            ...
 
     WSGIEnvironment = dict[str, Any]
     WSGIApplication = Callable[[WSGIEnvironment, StartResponse], Iterable[bytes]]
