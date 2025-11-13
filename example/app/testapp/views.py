@@ -63,11 +63,12 @@ def index(request: WSGIRequest) -> HttpResponse:
         </html>
         """
     )
+    cookie_value = str(random.randint(0, 1_000_000))
     response.set_cookie(
-        "testcookie", str(random.randint(0, 1_000_000)), samesite="Strict"
+        "testcookie", cookie_value, samesite="Strict"
     )
     response.set_cookie(
-        "testcookie2", str(random.randint(0, 1_000_000)), samesite="Strict"
+        "testcookie2", cookie_value, samesite="Strict"
     )
     return response
 
