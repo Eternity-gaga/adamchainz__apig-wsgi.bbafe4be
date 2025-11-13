@@ -288,7 +288,8 @@ class BaseResponse:
     def _get_content_encoding(self) -> str:
         return self._get_header("content-encoding") or ""
 
-    def _get_content_type(self) -> str:
+    def _get_content_type(self) ->str:
+        """TODO: Implement this function"""
         return self._get_header("content-type") or ""
 
     def _get_header(self, header_name: str) -> str | None:
