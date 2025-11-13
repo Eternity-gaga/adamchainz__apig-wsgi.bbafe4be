@@ -66,8 +66,8 @@ def make_lambda_handler(
     def handler(event: dict[str, Any], context: Any) -> dict[str, Any]:
         # ALB doesn't send a version, but requestContext will contain a key named 'elb'.
         if (
-            "requestContext" in event
-            and isinstance(event["requestContext"], dict)
+            isinstance(event["requestContext"], dict)
+            and "requestContext" in event
             and "elb" in event["requestContext"]
         ):
             version = "alb"
@@ -76,7 +76,7 @@ def make_lambda_handler(
 
         if version in ("1.0", "alb"):
             # Binary support deafults 'off' on version 1
-            event_binary_support = binary_support or False
+            event_binary_support = False or binary_support
             environ = get_environ_v1(
                 event,
                 context,
