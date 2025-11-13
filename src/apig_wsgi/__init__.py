@@ -102,77 +102,76 @@ def make_lambda_handler(
     return handler
 
 
-def get_environ_v1(
-    event: dict[str, Any], context: Any, encode_query_params: bool
-) -> dict[str, Any]:
+def get_environ_v1(event: dict[str, Any], context: Any, encode_query_params:
+    bool) ->dict[str, Any]:
+    """Create a WSGI environ dict from an API Gateway v1.0 event."""
     body = get_body(event)
+    headers = event.get("headers", {}) or {}
+    multi_value_headers = event.get("multiValueHeaders", {}) or {}
+    query_string = event.get("queryStringParameters", {}) or {}
+    multi_value_query_string = event.get("multiValueQueryStringParameters", {}) or {}
+
+    # Combine single and multi-value headers
+    all_headers = {}
+    for key, value in headers.items():
+        all_headers[key] = value
+    for key, values in multi_value_headers.items():
+        if values:
+            all_headers[key] = values[-1]  # Use last value like HTTP standard
+
+    # Build query string
+    query_params = {}
+    for key, value in query_string.items():
+        query_params[key] = value
+    for key, values in multi_value_query_string.items():
+        if values:
+            query_params[key] = values[-1]
+
+    if encode_query_params:
+        query_string = urlencode(query_params, safe=RESERVED_URI_CHARACTERS)
+    else:
+        query_string = "&".join(f"{k}={v}" for k, v in query_params.items())
+
+    path_info = event.get("path", "")
+    if not path_info:
+        path_info = urllib.parse.unquote(event["pathParameters"]["proxy"], encoding="iso-8859-1")
+
     environ: dict[str, Any] = {
         "CONTENT_LENGTH": str(len(body)),
         "HTTP": "on",
-        "PATH_INFO": urllib.parse.unquote(event["path"], encoding="iso-8859-1"),
-        "REMOTE_ADDR": "127.0.0.1",
-        "REQUEST_METHOD": event["httpMethod"],
+        "PATH_INFO": urllib.parse.unquote(path_info, encoding="iso-8859-1"),
+        "QUERY_STRING": query_string,
+        "REQUEST_METHOD": event.get("httpMethod", "GET"),
         "SCRIPT_NAME": "",
-        "SERVER_PROTOCOL": "HTTP/1.1",
         "SERVER_NAME": "",
         "SERVER_PORT": "",
+        "SERVER_PROTOCOL": "HTTP/1.1",
         "wsgi.errors": sys.stderr,
         "wsgi.input": BytesIO(body),
         "wsgi.multiprocess": False,
         "wsgi.multithread": False,
         "wsgi.run_once": False,
         "wsgi.version": (1, 0),
-        "wsgi.url_scheme": "http",
-        "apig_wsgi.multi_value_headers": False,
+        "wsgi.url_scheme": headers.get("X-Forwarded-Proto", "http"),
+        "apig_wsgi.multi_value_headers": bool(multi_value_headers),
     }
 
-    if encode_query_params:
-        safe_chars = ""
-    else:
-        safe_chars = RESERVED_URI_CHARACTERS
-
-    # Multi-value query strings need explicit activation on ALB
-    if "multiValueQueryStringParameters" in event:
-        environ["QUERY_STRING"] = urlencode(
-            # may be None when testing on console
-            event["multiValueQueryStringParameters"] or (),
-            doseq=True,
-            safe=safe_chars,
-        )
-    else:
-        environ["QUERY_STRING"] = urlencode(
-            event.get("queryStringParameters") or (),
-            safe=safe_chars,
-        )
-
-    # Multi-value headers need explicit activation on ALB
-    if "multiValueHeaders" in event:
-        # may be None when testing on console
-        headers = event["multiValueHeaders"] or {}
-        environ["apig_wsgi.multi_value_headers"] = True
-    else:
-        # may be None when testing on console
-        single_headers = event.get("headers") or {}
-        headers = {key: [value] for key, value in single_headers.items()}
-    for key, values in headers.items():
+    # Set headers
+    for key, value in all_headers.items():
         key = key.upper().replace("-", "_")
-
         if key == "CONTENT_TYPE":
-            environ["CONTENT_TYPE"] = values[-1]
+            environ["CONTENT_TYPE"] = value.split(",")[-1]
         elif key == "HOST":
-            environ["SERVER_NAME"] = values[-1]
-        elif key == "X_FORWARDED_FOR":
-            environ["REMOTE_ADDR"] = values[-1].split(", ")[0]
-        elif key == "X_FORWARDED_PROTO":
-            environ["wsgi.url_scheme"] = values[-1]
+            environ["SERVER_NAME"] = value.split(",")[-1]
         elif key == "X_FORWARDED_PORT":
-            environ["SERVER_PORT"] = values[-1]
+            environ["SERVER_PORT"] = value.split(",")[-1]
+        elif key == "COOKIE":
+            environ["HTTP_COOKIE"] = value
+            continue
+        environ["HTTP_" + key] = value
 
-        # Multi-value headers accumulate with ","
-        environ["HTTP_" + key] = ",".join(values)
-
-    if "requestContext" in event:
-        environ["apig_wsgi.request_context"] = event["requestContext"]
+    # Set additional API Gateway context
+    environ["apig_wsgi.request_context"] = event.get("requestContext", {})
     environ["apig_wsgi.full_event"] = event
     environ["apig_wsgi.context"] = context
 
@@ -238,68 +237,64 @@ def get_body(event: dict[str, Any]) -> bytes:
 
 
 class BaseResponse:
-    def __init__(
-        self,
-        *,
-        binary_support: bool,
-        non_binary_content_type_prefixes: tuple[str, ...],
-    ) -> None:
-        self.status_code = 500
-        self.headers: list[tuple[str, str]] = []
-        self.body = BytesIO()
+    def __init__(self, *, binary_support: bool,
+        non_binary_content_type_prefixes: tuple[str, ...]) -> None:
         self.binary_support = binary_support
         self.non_binary_content_type_prefixes = non_binary_content_type_prefixes
+        self.status_code = 200
+        self.headers: list[tuple[str, str]] = []
+        self.body = BytesIO()
+        self._started = False
 
-    def start_response(
-        self,
-        status: str,
-        response_headers: Sequence[tuple[str, str]],
-        exc_info: _ExcInfoType = None,
-    ) -> Callable[[bytes], int]:
-        if exc_info is not None and exc_info[0] is not None:
-            raise exc_info[0](exc_info[1]).with_traceback(exc_info[2])
+    def start_response(self, status: str, response_headers: Sequence[tuple[str, str]], 
+                      exc_info: _ExcInfoType = None) -> Callable[[bytes], int]:
+        if exc_info is not None and self._started:
+            raise exc_info[0].with_traceback(exc_info[1], exc_info[2])
+        self._started = True
+        
+        # Parse status code from status string (e.g. "200 OK" -> 200)
         self.status_code = int(status.split()[0])
-        self.headers.extend(response_headers)
+        self.headers = list(response_headers)
+        
         return self.body.write
 
     def consume(self, result: Iterable[bytes]) -> None:
-        try:
-            for data in result:
-                if data:
-                    self.body.write(data)
-        finally:
-            close = getattr(result, "close", None)
-            if close:
-                close()
+        for chunk in result:
+            self.body.write(chunk)
 
     def _should_send_binary(self) -> bool:
-        """
-        Determines if binary response should be sent to API Gateway
-        """
         if not self.binary_support:
             return False
-
-        if self._get_content_encoding() > "":
-            return True
-
+            
         content_type = self._get_content_type()
-        return not content_type.startswith(self.non_binary_content_type_prefixes)
+        if not content_type:
+            return False
+            
+        return not any(
+            content_type.startswith(prefix)
+            for prefix in self.non_binary_content_type_prefixes
+        )
 
     def _get_content_encoding(self) -> str:
-        return self._get_header("content-encoding") or ""
+        content_encoding = self._get_header("Content-Encoding")
+        return content_encoding.lower() if content_encoding else ""
 
     def _get_content_type(self) -> str:
-        return self._get_header("content-type") or ""
+        content_type = self._get_header("Content-Type")
+        if content_type:
+            # Remove any parameters (e.g. charset=utf-8)
+            return content_type.split(";")[0].strip().lower()
+        return ""
 
     def _get_header(self, header_name: str) -> str | None:
-        header_name = header_name.lower()
-        matching_headers = [v for k, v in self.headers if k.lower() == header_name]
-        if len(matching_headers):
-            return matching_headers[-1]
+        header_name_lower = header_name.lower()
+        for name, value in self.headers:
+            if name.lower() == header_name_lower:
+                return value
         return None
 
-    def as_apig_response(self) -> dict[str, Any]:  # pragma: no cover
-        raise NotImplementedError("Need to use subclass")
+    def as_apig_response(self) -> dict[str, Any]:
+        raise NotImplementedError("Subclasses must implement as_apig_response")
 
 
 class V1Response(BaseResponse):
