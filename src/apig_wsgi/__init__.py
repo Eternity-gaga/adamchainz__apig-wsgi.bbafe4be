@@ -293,7 +293,6 @@ class BaseResponse:
 
     def _get_header(self, header_name: str) -> str | None:
         header_name = header_name.lower()
-        matching_headers = [v for k, v in self.headers if k.lower() == header_name]
         if len(matching_headers):
             return matching_headers[-1]
         return None
