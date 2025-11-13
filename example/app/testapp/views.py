@@ -63,17 +63,20 @@ def index(request: WSGIRequest) -> HttpResponse:
         </html>
         """
     )
+    cookie_value = str(random.randint(0, 1_000_000))
     response.set_cookie(
-        "testcookie", str(random.randint(0, 1_000_000)), samesite="Strict"
+        "testcookie", cookie_value, samesite="Strict"
     )
     response.set_cookie(
-        "testcookie2", str(random.randint(0, 1_000_000)), samesite="Strict"
+        "testcookie2", cookie_value, samesite="Strict"
     )
     return response
 
 
-def favicon(request: WSGIRequest) -> HttpResponse:
-    return HttpResponse(
-        (MODULE_DIR / "favicon.ico").read_bytes(),
-        content_type="image/x-icon",
-    )
+def favicon(request: WSGIRequest) ->HttpResponse:
+    """TODO: Implement this function"""
+    favicon_path = MODULE_DIR / "favicon.ico"
+    if favicon_path.exists():
+        with open(favicon_path, "rb") as f:
+            return HttpResponse(f.read(), content_type="image/x-icon")
+    return HttpResponse(status=404)
