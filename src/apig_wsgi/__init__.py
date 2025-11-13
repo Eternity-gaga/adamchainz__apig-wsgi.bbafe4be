@@ -179,23 +179,19 @@ def get_environ_v1(
     return environ
 
 
-def get_environ_v2(event: dict[str, Any], context: Any) -> dict[str, Any]:
+def get_environ_v2(event: dict[str, Any], context: Any) ->dict[str, Any]:
+    """Create a WSGI environ from an API Gateway v2 (HTTP API) event"""
     body = get_body(event)
-    headers = event["headers"]
-    http = event["requestContext"]["http"]
-
     environ: dict[str, Any] = {
         "CONTENT_LENGTH": str(len(body)),
         "HTTP": "on",
-        "HTTP_COOKIE": ";".join(event.get("cookies", ())),
-        "PATH_INFO": urllib.parse.unquote(event["rawPath"], encoding="iso-8859-1"),
-        "QUERY_STRING": event["rawQueryString"],
-        "REMOTE_ADDR": http["sourceIp"],
-        "REQUEST_METHOD": http["method"],
+        "PATH_INFO": event["rawPath"],  # Already URL decoded in v2
+        "REMOTE_ADDR": "127.0.0.1",
+        "REQUEST_METHOD": event["requestContext"]["http"]["method"],
         "SCRIPT_NAME": "",
+        "SERVER_PROTOCOL": "HTTP/1.1",
         "SERVER_NAME": "",
         "SERVER_PORT": "",
-        "SERVER_PROTOCOL": http["protocol"],
         "wsgi.errors": sys.stderr,
         "wsgi.input": BytesIO(body),
         "wsgi.multiprocess": False,
@@ -203,27 +199,47 @@ def get_environ_v2(event: dict[str, Any], context: Any) -> dict[str, Any]:
         "wsgi.run_once": False,
         "wsgi.version": (1, 0),
         "wsgi.url_scheme": "http",
-        # For backwards compatibility with apps upgrading from v1
         "apig_wsgi.multi_value_headers": False,
     }
 
-    for key, raw_value in headers.items():
+    # Handle query string
+    if "multiValueQueryStringParameters" in event and event["multiValueQueryStringParameters"]:
+        environ["QUERY_STRING"] = urlencode(
+            event["multiValueQueryStringParameters"],
+            doseq=True,
+        )
+    elif "queryStringParameters" in event and event["queryStringParameters"]:
+        environ["QUERY_STRING"] = urlencode(
+            event["queryStringParameters"],
+        )
+    else:
+        environ["QUERY_STRING"] = ""
+
+    # Handle headers
+    headers = event.get("headers", {})
+    cookies = event.get("cookies", [])
+    
+    if cookies:
+        headers["cookie"] = "; ".join(cookies)
+
+    for key, value in headers.items():
         key = key.upper().replace("-", "_")
+
         if key == "CONTENT_TYPE":
-            environ["CONTENT_TYPE"] = raw_value.split(",")[-1]
+            environ["CONTENT_TYPE"] = value
         elif key == "HOST":
-            environ["SERVER_NAME"] = raw_value.split(",")[-1]
+            environ["SERVER_NAME"] = value
+        elif key == "X_FORWARDED_FOR":
+            environ["REMOTE_ADDR"] = value.split(", ")[0]
         elif key == "X_FORWARDED_PROTO":
-            environ["wsgi.url_scheme"] = raw_value.split(",")[-1]
+            environ["wsgi.url_scheme"] = value
         elif key == "X_FORWARDED_PORT":
-            environ["SERVER_PORT"] = raw_value.split(",")[-1]
-        elif key == "COOKIE":
-            environ["HTTP_COOKIE"] += ";" + raw_value
-            continue
+            environ["SERVER_PORT"] = value
 
-        environ["HTTP_" + key] = raw_value
+        environ["HTTP_" + key] = value
 
-    environ["apig_wsgi.request_context"] = event["requestContext"]
+    if "requestContext" in event:
+        environ["apig_wsgi.request_context"] = event["requestContext"]
     environ["apig_wsgi.full_event"] = event
     environ["apig_wsgi.context"] = context
 
