@@ -232,6 +232,8 @@ def get_environ_v2(event: dict[str, Any], context: Any) -> dict[str, Any]:
 
 def get_body(event: dict[str, Any]) -> bytes:
     body: str = event.get("body", "") or ""
+    if not body:
+        return body
     if event.get("isBase64Encoded", False):
         return b64decode(body)
     return body.encode()
