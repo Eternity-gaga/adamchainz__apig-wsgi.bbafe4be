@@ -102,77 +102,76 @@ def make_lambda_handler(
     return handler
 
 
-def get_environ_v1(
-    event: dict[str, Any], context: Any, encode_query_params: bool
-) -> dict[str, Any]:
+def get_environ_v1(event: dict[str, Any], context: Any, encode_query_params:
+    bool) ->dict[str, Any]:
+    """Create a WSGI environ dict from an API Gateway v1.0 event."""
     body = get_body(event)
+    headers = event.get("headers", {}) or {}
+    multi_value_headers = event.get("multiValueHeaders", {}) or {}
+    query_string = event.get("queryStringParameters", {}) or {}
+    multi_value_query_string = event.get("multiValueQueryStringParameters", {}) or {}
+
+    # Combine single and multi-value headers
+    all_headers = {}
+    for key, value in headers.items():
+        all_headers[key] = value
+    for key, values in multi_value_headers.items():
+        if values:
+            all_headers[key] = values[-1]  # Use last value like HTTP standard
+
+    # Build query string
+    query_params = {}
+    for key, value in query_string.items():
+        query_params[key] = value
+    for key, values in multi_value_query_string.items():
+        if values:
+            query_params[key] = values[-1]
+
+    if encode_query_params:
+        query_string = urlencode(query_params, safe=RESERVED_URI_CHARACTERS)
+    else:
+        query_string = "&".join(f"{k}={v}" for k, v in query_params.items())
+
+    path_info = event.get("path", "")
+    if not path_info:
+        path_info = urllib.parse.unquote(event["pathParameters"]["proxy"], encoding="iso-8859-1")
+
     environ: dict[str, Any] = {
         "CONTENT_LENGTH": str(len(body)),
         "HTTP": "on",
-        "PATH_INFO": urllib.parse.unquote(event["path"], encoding="iso-8859-1"),
-        "REMOTE_ADDR": "127.0.0.1",
-        "REQUEST_METHOD": event["httpMethod"],
+        "PATH_INFO": urllib.parse.unquote(path_info, encoding="iso-8859-1"),
+        "QUERY_STRING": query_string,
+        "REQUEST_METHOD": event.get("httpMethod", "GET"),
         "SCRIPT_NAME": "",
-        "SERVER_PROTOCOL": "HTTP/1.1",
         "SERVER_NAME": "",
         "SERVER_PORT": "",
+        "SERVER_PROTOCOL": "HTTP/1.1",
         "wsgi.errors": sys.stderr,
         "wsgi.input": BytesIO(body),
         "wsgi.multiprocess": False,
         "wsgi.multithread": False,
         "wsgi.run_once": False,
         "wsgi.version": (1, 0),
-        "wsgi.url_scheme": "http",
-        "apig_wsgi.multi_value_headers": False,
+        "wsgi.url_scheme": headers.get("X-Forwarded-Proto", "http"),
+        "apig_wsgi.multi_value_headers": bool(multi_value_headers),
     }
 
-    if encode_query_params:
-        safe_chars = ""
-    else:
-        safe_chars = RESERVED_URI_CHARACTERS
-
-    # Multi-value query strings need explicit activation on ALB
-    if "multiValueQueryStringParameters" in event:
-        environ["QUERY_STRING"] = urlencode(
-            # may be None when testing on console
-            event["multiValueQueryStringParameters"] or (),
-            doseq=True,
-            safe=safe_chars,
-        )
-    else:
-        environ["QUERY_STRING"] = urlencode(
-            event.get("queryStringParameters") or (),
-            safe=safe_chars,
-        )
-
-    # Multi-value headers need explicit activation on ALB
-    if "multiValueHeaders" in event:
-        # may be None when testing on console
-        headers = event["multiValueHeaders"] or {}
-        environ["apig_wsgi.multi_value_headers"] = True
-    else:
-        # may be None when testing on console
-        single_headers = event.get("headers") or {}
-        headers = {key: [value] for key, value in single_headers.items()}
-    for key, values in headers.items():
+    # Set headers
+    for key, value in all_headers.items():
         key = key.upper().replace("-", "_")
-
         if key == "CONTENT_TYPE":
-            environ["CONTENT_TYPE"] = values[-1]
+            environ["CONTENT_TYPE"] = value.split(",")[-1]
         elif key == "HOST":
-            environ["SERVER_NAME"] = values[-1]
-        elif key == "X_FORWARDED_FOR":
-            environ["REMOTE_ADDR"] = values[-1].split(", ")[0]
-        elif key == "X_FORWARDED_PROTO":
-            environ["wsgi.url_scheme"] = values[-1]
+            environ["SERVER_NAME"] = value.split(",")[-1]
         elif key == "X_FORWARDED_PORT":
-            environ["SERVER_PORT"] = values[-1]
+            environ["SERVER_PORT"] = value.split(",")[-1]
+        elif key == "COOKIE":
+            environ["HTTP_COOKIE"] = value
+            continue
+        environ["HTTP_" + key] = value
 
-        # Multi-value headers accumulate with ","
-        environ["HTTP_" + key] = ",".join(values)
-
-    if "requestContext" in event:
-        environ["apig_wsgi.request_context"] = event["requestContext"]
+    # Set additional API Gateway context
+    environ["apig_wsgi.request_context"] = event.get("requestContext", {})
     environ["apig_wsgi.full_event"] = event
     environ["apig_wsgi.context"] = context
 
@@ -283,13 +282,13 @@ class BaseResponse:
             return True
 
         content_type = self._get_content_type()
-        return not content_type.startswith(self.non_binary_content_type_prefixes)
+        return not any(content_type.startswith(prefix) for prefix in self.non_binary_content_type_prefixes)
 
     def _get_content_encoding(self) -> str:
         return self._get_header("content-encoding") or ""
 
     def _get_content_type(self) -> str:
-        return self._get_header("content-type") or ""
+        return self._get_header("content-type")
 
     def _get_header(self, header_name: str) -> str | None:
         header_name = header_name.lower()
