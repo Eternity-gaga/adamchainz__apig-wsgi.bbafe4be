@@ -210,13 +210,13 @@ def get_environ_v2(event: dict[str, Any], context: Any) -> dict[str, Any]:
     for key, raw_value in headers.items():
         key = key.upper().replace("-", "_")
         if key == "CONTENT_TYPE":
-            environ["CONTENT_TYPE"] = raw_value.split(",")[-1]
+            environ["CONTENT_TYPE"] = raw_value.split(",")[0]
         elif key == "HOST":
-            environ["SERVER_NAME"] = raw_value.split(",")[-1]
+            environ["SERVER_NAME"] = raw_value.split(",")[0]
         elif key == "X_FORWARDED_PROTO":
-            environ["wsgi.url_scheme"] = raw_value.split(",")[-1]
+            environ["wsgi.url_scheme"] = raw_value.split(",")[0]
         elif key == "X_FORWARDED_PORT":
-            environ["SERVER_PORT"] = raw_value.split(",")[-1]
+            environ["SERVER_PORT"] = raw_value.split(",")[0]
         elif key == "COOKIE":
             environ["HTTP_COOKIE"] += ";" + raw_value
             continue
