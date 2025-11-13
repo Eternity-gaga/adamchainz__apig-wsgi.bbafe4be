@@ -231,10 +231,22 @@ def get_environ_v2(event: dict[str, Any], context: Any) -> dict[str, Any]:
 
 
 def get_body(event: dict[str, Any]) -> bytes:
-    body: str = event.get("body", "") or ""
+    """Extract the body from the Lambda event and return it as bytes.
+    
+    Args:
+        event: The Lambda event dictionary containing the request data
+        
+    Returns:
+        The request body as bytes, empty bytes if no body exists
+    """
+    body = event.get("body", "")
+    if body is None:
+        return b""
+    
     if event.get("isBase64Encoded", False):
         return b64decode(body)
-    return body.encode()
+    
+    return body.encode("utf-8") if isinstance(body, str) else b""
 
 
 class BaseResponse:
