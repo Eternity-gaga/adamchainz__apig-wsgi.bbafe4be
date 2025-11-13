@@ -279,7 +279,7 @@ class BaseResponse:
         if not self.binary_support:
             return False
 
-        if self._get_content_encoding() > "":
+        if self._get_content_encoding() == "":
             return True
 
         content_type = self._get_content_type()
