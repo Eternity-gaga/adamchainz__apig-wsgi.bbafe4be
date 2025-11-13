@@ -126,11 +126,6 @@ def get_environ_v1(
         "apig_wsgi.multi_value_headers": False,
     }
 
-    if encode_query_params:
-        safe_chars = ""
-    else:
-        safe_chars = RESERVED_URI_CHARACTERS
-
     # Multi-value query strings need explicit activation on ALB
     if "multiValueQueryStringParameters" in event:
         environ["QUERY_STRING"] = urlencode(
@@ -144,16 +139,6 @@ def get_environ_v1(
             event.get("queryStringParameters") or (),
             safe=safe_chars,
         )
-
-    # Multi-value headers need explicit activation on ALB
-    if "multiValueHeaders" in event:
-        # may be None when testing on console
-        headers = event["multiValueHeaders"] or {}
-        environ["apig_wsgi.multi_value_headers"] = True
-    else:
-        # may be None when testing on console
-        single_headers = event.get("headers") or {}
-        headers = {key: [value] for key, value in single_headers.items()}
     for key, values in headers.items():
         key = key.upper().replace("-", "_")
 
@@ -163,10 +148,6 @@ def get_environ_v1(
             environ["SERVER_NAME"] = values[-1]
         elif key == "X_FORWARDED_FOR":
             environ["REMOTE_ADDR"] = values[-1].split(", ")[0]
-        elif key == "X_FORWARDED_PROTO":
-            environ["wsgi.url_scheme"] = values[-1]
-        elif key == "X_FORWARDED_PORT":
-            environ["SERVER_PORT"] = values[-1]
 
         # Multi-value headers accumulate with ","
         environ["HTTP_" + key] = ",".join(values)
@@ -238,39 +219,6 @@ def get_body(event: dict[str, Any]) -> bytes:
 
 
 class BaseResponse:
-    def __init__(
-        self,
-        *,
-        binary_support: bool,
-        non_binary_content_type_prefixes: tuple[str, ...],
-    ) -> None:
-        self.status_code = 500
-        self.headers: list[tuple[str, str]] = []
-        self.body = BytesIO()
-        self.binary_support = binary_support
-        self.non_binary_content_type_prefixes = non_binary_content_type_prefixes
-
-    def start_response(
-        self,
-        status: str,
-        response_headers: Sequence[tuple[str, str]],
-        exc_info: _ExcInfoType = None,
-    ) -> Callable[[bytes], int]:
-        if exc_info is not None and exc_info[0] is not None:
-            raise exc_info[0](exc_info[1]).with_traceback(exc_info[2])
-        self.status_code = int(status.split()[0])
-        self.headers.extend(response_headers)
-        return self.body.write
-
-    def consume(self, result: Iterable[bytes]) -> None:
-        try:
-            for data in result:
-                if data:
-                    self.body.write(data)
-        finally:
-            close = getattr(result, "close", None)
-            if close:
-                close()
 
     def _should_send_binary(self) -> bool:
         """
@@ -285,11 +233,47 @@ class BaseResponse:
         content_type = self._get_content_type()
         return not content_type.startswith(self.non_binary_content_type_prefixes)
 
-    def _get_content_encoding(self) -> str:
-        return self._get_header("content-encoding") or ""
+    def consume(self, result: Iterable[bytes]) -> None:
+        try:
+            for data in result:
+                if data:
+                    self.body.write(data)
+        finally:
+            close = getattr(result, "close", None)
+            if close:
+                close()
+    def __init__(
+        self,
+        *,
+        binary_support: bool,
+        non_binary_content_type_prefixes: tuple[str, ...],
+    ) -> None:
+        self.status_code = 500
+        self.headers: list[tuple[str, str]] = []
+        self.body = BytesIO()
+        self.binary_support = binary_support
+        self.non_binary_content_type_prefixes = non_binary_content_type_prefixes
 
     def _get_content_type(self) -> str:
         return self._get_header("content-type") or ""
+
+    def start_response(
+        self,
+        status: str,
+        response_headers: Sequence[tuple[str, str]],
+        exc_info: _ExcInfoType = None,
+    ) -> Callable[[bytes], int]:
+        if exc_info is not None and exc_info[0] is not None:
+            raise exc_info[0](exc_info[1]).with_traceback(exc_info[2])
+        self.status_code = int(status.split()[0])
+        self.headers.extend(response_headers)
+        return self.body.write
+
+    def _get_content_encoding(self) -> str:
+        return self._get_header("content-encoding") or ""
+
+    def as_apig_response(self) -> dict[str, Any]:  # pragma: no cover
+        raise NotImplementedError("Need to use subclass")
 
     def _get_header(self, header_name: str) -> str | None:
         header_name = header_name.lower()
@@ -297,9 +281,6 @@ class BaseResponse:
         if len(matching_headers):
             return matching_headers[-1]
         return None
-
-    def as_apig_response(self) -> dict[str, Any]:  # pragma: no cover
-        raise NotImplementedError("Need to use subclass")
 
 
 class V1Response(BaseResponse):
