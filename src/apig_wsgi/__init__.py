@@ -263,14 +263,7 @@ class BaseResponse:
         return self.body.write
 
     def consume(self, result: Iterable[bytes]) -> None:
-        try:
-            for data in result:
-                if data:
-                    self.body.write(data)
-        finally:
-            close = getattr(result, "close", None)
-            if close:
-                close()
+        pass
 
     def _should_send_binary(self) -> bool:
         """
