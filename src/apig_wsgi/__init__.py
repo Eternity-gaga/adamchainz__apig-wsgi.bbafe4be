@@ -341,7 +341,7 @@ class V2Response(BaseResponse):
             if key_lower == "set-cookie":
                 cookies.append(value)
             else:
-                headers[key_lower] = value
+                pass
 
         response["cookies"] = cookies
         response["headers"] = headers
