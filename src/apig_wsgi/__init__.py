@@ -38,11 +38,9 @@ _ExcInfoType = Union[
 ]
 
 
-def make_lambda_handler(
-    wsgi_app: WSGIApplication,
-    binary_support: bool | None = None,
-    non_binary_content_type_prefixes: Iterable[str] | None = None,
-) -> Callable[[dict[str, Any], Any], dict[str, Any]]:
+def make_lambda_handler(wsgi_app: WSGIApplication, binary_support: (bool |
+    None)=None, non_binary_content_type_prefixes: (Iterable[str] | None)=None
+    ) ->Callable[[dict[str, Any], Any], dict[str, Any]]:
     """
     Turn a WSGI app callable into a Lambda handler function suitable for
     running on API Gateway.
@@ -58,43 +56,32 @@ def make_lambda_handler(
         `binary_support` is True. This prevents apig_wsgi from unexpectedly encoding
         non-binary responses as binary.
     """
+    if binary_support is None:
+        binary_support = False
+        
     if non_binary_content_type_prefixes is None:
-        non_binary_prefixes_tuple = DEFAULT_NON_BINARY_CONTENT_TYPE_PREFIXES
+        non_binary_content_type_prefixes = DEFAULT_NON_BINARY_CONTENT_TYPE_PREFIXES
     else:
-        non_binary_prefixes_tuple = tuple(non_binary_content_type_prefixes)
+        non_binary_content_type_prefixes = tuple(non_binary_content_type_prefixes)
 
     def handler(event: dict[str, Any], context: Any) -> dict[str, Any]:
-        # ALB doesn't send a version, but requestContext will contain a key named 'elb'.
-        if (
-            "requestContext" in event
-            and isinstance(event["requestContext"], dict)
-            and "elb" in event["requestContext"]
-        ):
-            version = "alb"
-        else:
-            version = event.get("version", "1.0")
-
-        if version in ("1.0", "alb"):
-            # Binary support deafults 'off' on version 1
-            event_binary_support = binary_support or False
-            environ = get_environ_v1(
-                event,
-                context,
-                encode_query_params=(version == "1.0"),
-            )
-            response: BaseResponse = V1Response(
-                binary_support=event_binary_support,
-                non_binary_content_type_prefixes=non_binary_prefixes_tuple,
-                multi_value_headers=environ["apig_wsgi.multi_value_headers"],
-            )
-        elif version == "2.0":
+        # Determine if this is a V1 or V2 event
+        is_v2 = "version" in event.get("requestContext", {}) and event["requestContext"]["version"] == "2.0"
+        
+        if is_v2:
             environ = get_environ_v2(event, context)
             response = V2Response(
-                binary_support=True,
-                non_binary_content_type_prefixes=non_binary_prefixes_tuple,
+                binary_support=binary_support,
+                non_binary_content_type_prefixes=non_binary_content_type_prefixes,
             )
         else:
-            raise ValueError("Unknown version {!r}".format(event["version"]))
+            environ = get_environ_v1(event, context, encode_query_params=True)
+            response = V1Response(
+                multi_value_headers=environ["apig_wsgi.multi_value_headers"],
+                binary_support=binary_support,
+                non_binary_content_type_prefixes=non_binary_content_type_prefixes,
+            )
+        
         result = wsgi_app(environ, response.start_response)
         response.consume(result)
         return response.as_apig_response()
