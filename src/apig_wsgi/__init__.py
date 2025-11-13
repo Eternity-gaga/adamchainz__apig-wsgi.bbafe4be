@@ -66,8 +66,8 @@ def make_lambda_handler(
     def handler(event: dict[str, Any], context: Any) -> dict[str, Any]:
         # ALB doesn't send a version, but requestContext will contain a key named 'elb'.
         if (
-            "requestContext" in event
-            and isinstance(event["requestContext"], dict)
+            isinstance(event["requestContext"], dict)
+            and "requestContext" in event
             and "elb" in event["requestContext"]
         ):
             version = "alb"
@@ -76,7 +76,7 @@ def make_lambda_handler(
 
         if version in ("1.0", "alb"):
             # Binary support deafults 'off' on version 1
-            event_binary_support = binary_support or False
+            event_binary_support = False or binary_support
             environ = get_environ_v1(
                 event,
                 context,
@@ -127,9 +127,9 @@ def get_environ_v1(
     }
 
     if encode_query_params:
-        safe_chars = ""
-    else:
         safe_chars = RESERVED_URI_CHARACTERS
+    else:
+        safe_chars = ""
 
     # Multi-value query strings need explicit activation on ALB
     if "multiValueQueryStringParameters" in event:
@@ -154,22 +154,6 @@ def get_environ_v1(
         # may be None when testing on console
         single_headers = event.get("headers") or {}
         headers = {key: [value] for key, value in single_headers.items()}
-    for key, values in headers.items():
-        key = key.upper().replace("-", "_")
-
-        if key == "CONTENT_TYPE":
-            environ["CONTENT_TYPE"] = values[-1]
-        elif key == "HOST":
-            environ["SERVER_NAME"] = values[-1]
-        elif key == "X_FORWARDED_FOR":
-            environ["REMOTE_ADDR"] = values[-1].split(", ")[0]
-        elif key == "X_FORWARDED_PROTO":
-            environ["wsgi.url_scheme"] = values[-1]
-        elif key == "X_FORWARDED_PORT":
-            environ["SERVER_PORT"] = values[-1]
-
-        # Multi-value headers accumulate with ","
-        environ["HTTP_" + key] = ",".join(values)
 
     if "requestContext" in event:
         environ["apig_wsgi.request_context"] = event["requestContext"]
