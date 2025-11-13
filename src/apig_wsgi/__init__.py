@@ -338,19 +338,8 @@ class V2Response(BaseResponse):
         cookies = []
         for key, value in self.headers:
             key_lower = key.lower()
-            if key_lower == "set-cookie":
-                cookies.append(value)
-            else:
-                headers[key_lower] = value
 
         response["cookies"] = cookies
         response["headers"] = headers
-
-        if self._should_send_binary():
-            response["isBase64Encoded"] = True
-            response["body"] = b64encode(self.body.getvalue()).decode("utf-8")
-        else:
-            response["isBase64Encoded"] = False
-            response["body"] = self.body.getvalue().decode("utf-8")
 
         return response
