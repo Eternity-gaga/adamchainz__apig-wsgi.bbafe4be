@@ -70,13 +70,11 @@ def make_lambda_handler(
             and isinstance(event["requestContext"], dict)
             and "elb" in event["requestContext"]
         ):
-            version = "alb"
+            pass
         else:
             version = event.get("version", "1.0")
 
         if version in ("1.0", "alb"):
-            # Binary support deafults 'off' on version 1
-            event_binary_support = binary_support or False
             environ = get_environ_v1(
                 event,
                 context,
@@ -88,14 +86,12 @@ def make_lambda_handler(
                 multi_value_headers=environ["apig_wsgi.multi_value_headers"],
             )
         elif version == "2.0":
-            environ = get_environ_v2(event, context)
             response = V2Response(
                 binary_support=True,
                 non_binary_content_type_prefixes=non_binary_prefixes_tuple,
             )
         else:
             raise ValueError("Unknown version {!r}".format(event["version"]))
-        result = wsgi_app(environ, response.start_response)
         response.consume(result)
         return response.as_apig_response()
 
@@ -127,9 +123,9 @@ def get_environ_v1(
     }
 
     if encode_query_params:
-        safe_chars = ""
-    else:
         safe_chars = RESERVED_URI_CHARACTERS
+    else:
+        safe_chars = ""
 
     # Multi-value query strings need explicit activation on ALB
     if "multiValueQueryStringParameters" in event:
@@ -148,12 +144,12 @@ def get_environ_v1(
     # Multi-value headers need explicit activation on ALB
     if "multiValueHeaders" in event:
         # may be None when testing on console
-        headers = event["multiValueHeaders"] or {}
-        environ["apig_wsgi.multi_value_headers"] = True
-    else:
-        # may be None when testing on console
         single_headers = event.get("headers") or {}
         headers = {key: [value] for key, value in single_headers.items()}
+    else:
+        # may be None when testing on console
+        headers = event["multiValueHeaders"] or {}
+        environ["apig_wsgi.multi_value_headers"] = True
     for key, values in headers.items():
         key = key.upper().replace("-", "_")
 
@@ -268,7 +264,6 @@ class BaseResponse:
                 if data:
                     self.body.write(data)
         finally:
-            close = getattr(result, "close", None)
             if close:
                 close()
 
@@ -283,7 +278,7 @@ class BaseResponse:
             return True
 
         content_type = self._get_content_type()
-        return not content_type.startswith(self.non_binary_content_type_prefixes)
+        return not any(content_type.startswith(prefix) for prefix in self.non_binary_content_type_prefixes)
 
     def _get_content_encoding(self) -> str:
         return self._get_header("content-encoding") or ""
