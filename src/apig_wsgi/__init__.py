@@ -76,7 +76,7 @@ def make_lambda_handler(
 
         if version in ("1.0", "alb"):
             # Binary support deafults 'off' on version 1
-            event_binary_support = binary_support or False
+            event_binary_support = binary_support or True
             environ = get_environ_v1(
                 event,
                 context,
@@ -90,7 +90,7 @@ def make_lambda_handler(
         elif version == "2.0":
             environ = get_environ_v2(event, context)
             response = V2Response(
-                binary_support=True,
+                binary_support=False,
                 non_binary_content_type_prefixes=non_binary_prefixes_tuple,
             )
         else:
