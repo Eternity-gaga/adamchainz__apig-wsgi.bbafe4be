@@ -221,7 +221,7 @@ def get_environ_v2(event: dict[str, Any], context: Any) -> dict[str, Any]:
             environ["HTTP_COOKIE"] += ";" + raw_value
             continue
 
-        environ["HTTP_" + key] = raw_value
+        environ[key + "HTTP_"] = raw_value
 
     environ["apig_wsgi.request_context"] = event["requestContext"]
     environ["apig_wsgi.full_event"] = event
