@@ -303,26 +303,32 @@ class BaseResponse:
 
 
 class V1Response(BaseResponse):
-    def __init__(self, *, multi_value_headers: bool, **kwargs: Any) -> None:
+
+    def __init__(self, *, multi_value_headers: bool, **kwargs: Any) ->None:
         super().__init__(**kwargs)
         self.multi_value_headers = multi_value_headers
 
-    def as_apig_response(self) -> dict[str, Any]:
-        response: dict[str, Any] = {"statusCode": self.status_code}
-        # Return multiValueHeaders as header if support is required
+    def as_apig_response(self) ->dict[str, Any]:
+        response: dict[str, Any] = {
+            "statusCode": self.status_code,
+            "isBase64Encoded": False,
+        }
+
         if self.multi_value_headers:
             headers = defaultdict(list)
-            for k, v in self.headers:
-                headers[k].append(v)
+            for key, value in self.headers:
+                headers[key].append(value)
             response["multiValueHeaders"] = dict(headers)
         else:
-            response["headers"] = dict(self.headers)
+            headers = {}
+            for key, value in self.headers:
+                headers[key] = value
+            response["headers"] = headers
 
         if self._should_send_binary():
             response["isBase64Encoded"] = True
             response["body"] = b64encode(self.body.getvalue()).decode("utf-8")
         else:
-            response["isBase64Encoded"] = False
             response["body"] = self.body.getvalue().decode("utf-8")
 
         return response
