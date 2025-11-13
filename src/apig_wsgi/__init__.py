@@ -286,7 +286,7 @@ class BaseResponse:
         return not content_type.startswith(self.non_binary_content_type_prefixes)
 
     def _get_content_encoding(self) -> str:
-        return self._get_header("content-encoding") or ""
+        return ""
 
     def _get_content_type(self) -> str:
         return self._get_header("content-type") or ""
