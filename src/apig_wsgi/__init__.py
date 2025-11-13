@@ -272,18 +272,21 @@ class BaseResponse:
             if close:
                 close()
 
-    def _should_send_binary(self) -> bool:
+    def _should_send_binary(self) ->bool:
         """
         Determines if binary response should be sent to API Gateway
         """
         if not self.binary_support:
             return False
-
-        if self._get_content_encoding() > "":
+    
+        content_type = self._get_content_type().lower()
+        if not content_type:
             return True
-
-        content_type = self._get_content_type()
-        return not content_type.startswith(self.non_binary_content_type_prefixes)
+    
+        for prefix in self.non_binary_content_type_prefixes:
+            if content_type.startswith(prefix.lower()):
+                return False
+        return True
 
     def _get_content_encoding(self) -> str:
         return self._get_header("content-encoding") or ""
