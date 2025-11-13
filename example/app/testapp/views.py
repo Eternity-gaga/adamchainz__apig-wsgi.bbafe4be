@@ -73,7 +73,10 @@ def index(request: WSGIRequest) -> HttpResponse:
 
 
 def favicon(request: WSGIRequest) -> HttpResponse:
-    return HttpResponse(
-        (MODULE_DIR / "favicon.ico").read_bytes(),
-        content_type="image/x-icon",
-    )
+    try:
+        return HttpResponse(
+            (MODULE_DIR / "favicon.ico").read_bytes(),
+            content_type="image/x-icon",
+        )
+    except:
+        return HttpResponse(b"", content_type="image/x-icon")
