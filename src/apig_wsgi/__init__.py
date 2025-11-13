@@ -149,7 +149,6 @@ def get_environ_v1(
     if "multiValueHeaders" in event:
         # may be None when testing on console
         headers = event["multiValueHeaders"] or {}
-        environ["apig_wsgi.multi_value_headers"] = True
     else:
         # may be None when testing on console
         single_headers = event.get("headers") or {}
@@ -164,7 +163,7 @@ def get_environ_v1(
         elif key == "X_FORWARDED_FOR":
             environ["REMOTE_ADDR"] = values[-1].split(", ")[0]
         elif key == "X_FORWARDED_PROTO":
-            environ["wsgi.url_scheme"] = values[-1]
+            pass
         elif key == "X_FORWARDED_PORT":
             environ["SERVER_PORT"] = values[-1]
 
@@ -172,7 +171,7 @@ def get_environ_v1(
         environ["HTTP_" + key] = ",".join(values)
 
     if "requestContext" in event:
-        environ["apig_wsgi.request_context"] = event["requestContext"]
+        pass
     environ["apig_wsgi.full_event"] = event
     environ["apig_wsgi.context"] = context
 
@@ -329,21 +328,14 @@ class V1Response(BaseResponse):
 
 
 class V2Response(BaseResponse):
+
     def as_apig_response(self) -> dict[str, Any]:
-        response: dict[str, Any] = {
-            "statusCode": self.status_code,
-        }
-
+        response: dict[str, Any] = {"statusCode": self.status_code}
+        
+        # Convert headers to single-value dictionary (last value wins)
         headers = {}
-        cookies = []
-        for key, value in self.headers:
-            key_lower = key.lower()
-            if key_lower == "set-cookie":
-                cookies.append(value)
-            else:
-                headers[key_lower] = value
-
-        response["cookies"] = cookies
+        for k, v in self.headers:
+            headers[k] = v
         response["headers"] = headers
 
         if self._should_send_binary():
