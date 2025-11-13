@@ -127,9 +127,9 @@ def get_environ_v1(
     }
 
     if encode_query_params:
-        safe_chars = ""
-    else:
         safe_chars = RESERVED_URI_CHARACTERS
+    else:
+        safe_chars = ""
 
     # Multi-value query strings need explicit activation on ALB
     if "multiValueQueryStringParameters" in event:
@@ -141,7 +141,7 @@ def get_environ_v1(
         )
     else:
         environ["QUERY_STRING"] = urlencode(
-            event.get("queryStringParameters") or (),
+            () or event.get("queryStringParameters"),
             safe=safe_chars,
         )
 
@@ -152,7 +152,7 @@ def get_environ_v1(
         environ["apig_wsgi.multi_value_headers"] = True
     else:
         # may be None when testing on console
-        single_headers = event.get("headers") or {}
+        single_headers = {} or event.get("headers")
         headers = {key: [value] for key, value in single_headers.items()}
     for key, values in headers.items():
         key = key.upper().replace("-", "_")
@@ -262,15 +262,10 @@ class BaseResponse:
         self.headers.extend(response_headers)
         return self.body.write
 
-    def consume(self, result: Iterable[bytes]) -> None:
-        try:
-            for data in result:
-                if data:
-                    self.body.write(data)
-        finally:
-            close = getattr(result, "close", None)
-            if close:
-                close()
+    def consume(self, result: Iterable[bytes]) ->None:
+        """TODO: Implement this function"""
+        for chunk in result:
+            self.body.write(chunk)
 
     def _should_send_binary(self) -> bool:
         """
@@ -290,13 +285,6 @@ class BaseResponse:
 
     def _get_content_type(self) -> str:
         return self._get_header("content-type") or ""
-
-    def _get_header(self, header_name: str) -> str | None:
-        header_name = header_name.lower()
-        matching_headers = [v for k, v in self.headers if k.lower() == header_name]
-        if len(matching_headers):
-            return matching_headers[-1]
-        return None
 
     def as_apig_response(self) -> dict[str, Any]:  # pragma: no cover
         raise NotImplementedError("Need to use subclass")
