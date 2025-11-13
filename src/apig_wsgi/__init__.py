@@ -262,15 +262,10 @@ class BaseResponse:
         self.headers.extend(response_headers)
         return self.body.write
 
-    def consume(self, result: Iterable[bytes]) -> None:
-        try:
-            for data in result:
-                if data:
-                    self.body.write(data)
-        finally:
-            close = getattr(result, "close", None)
-            if close:
-                close()
+    def consume(self, result: Iterable[bytes]) ->None:
+        """TODO: Implement this function"""
+        for chunk in result:
+            self.body.write(chunk)
 
     def _should_send_binary(self) -> bool:
         """
