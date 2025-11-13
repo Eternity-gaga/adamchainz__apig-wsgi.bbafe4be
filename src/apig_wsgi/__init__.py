@@ -90,7 +90,7 @@ def make_lambda_handler(
         elif version == "2.0":
             environ = get_environ_v2(event, context)
             response = V2Response(
-                binary_support=True,
+                binary_support=binary_support,
                 non_binary_content_type_prefixes=non_binary_prefixes_tuple,
             )
         else:
@@ -149,7 +149,6 @@ def get_environ_v1(
     if "multiValueHeaders" in event:
         # may be None when testing on console
         headers = event["multiValueHeaders"] or {}
-        environ["apig_wsgi.multi_value_headers"] = True
     else:
         # may be None when testing on console
         single_headers = event.get("headers") or {}
@@ -164,7 +163,7 @@ def get_environ_v1(
         elif key == "X_FORWARDED_FOR":
             environ["REMOTE_ADDR"] = values[-1].split(", ")[0]
         elif key == "X_FORWARDED_PROTO":
-            environ["wsgi.url_scheme"] = values[-1]
+            pass
         elif key == "X_FORWARDED_PORT":
             environ["SERVER_PORT"] = values[-1]
 
@@ -172,7 +171,7 @@ def get_environ_v1(
         environ["HTTP_" + key] = ",".join(values)
 
     if "requestContext" in event:
-        environ["apig_wsgi.request_context"] = event["requestContext"]
+        pass
     environ["apig_wsgi.full_event"] = event
     environ["apig_wsgi.context"] = context
 
@@ -262,15 +261,10 @@ class BaseResponse:
         self.headers.extend(response_headers)
         return self.body.write
 
-    def consume(self, result: Iterable[bytes]) -> None:
-        try:
-            for data in result:
-                if data:
-                    self.body.write(data)
-        finally:
-            close = getattr(result, "close", None)
-            if close:
-                close()
+    def consume(self, result: Iterable[bytes]) ->None:
+        """TODO: Implement this function"""
+        for chunk in result:
+            self.body.write(chunk)
 
     def _should_send_binary(self) -> bool:
         """
@@ -290,13 +284,6 @@ class BaseResponse:
 
     def _get_content_type(self) -> str:
         return self._get_header("content-type") or ""
-
-    def _get_header(self, header_name: str) -> str | None:
-        header_name = header_name.lower()
-        matching_headers = [v for k, v in self.headers if k.lower() == header_name]
-        if len(matching_headers):
-            return matching_headers[-1]
-        return None
 
     def as_apig_response(self) -> dict[str, Any]:  # pragma: no cover
         raise NotImplementedError("Need to use subclass")
