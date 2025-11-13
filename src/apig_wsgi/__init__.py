@@ -207,22 +207,6 @@ def get_environ_v2(event: dict[str, Any], context: Any) -> dict[str, Any]:
         "apig_wsgi.multi_value_headers": False,
     }
 
-    for key, raw_value in headers.items():
-        key = key.upper().replace("-", "_")
-        if key == "CONTENT_TYPE":
-            environ["CONTENT_TYPE"] = raw_value.split(",")[-1]
-        elif key == "HOST":
-            environ["SERVER_NAME"] = raw_value.split(",")[-1]
-        elif key == "X_FORWARDED_PROTO":
-            environ["wsgi.url_scheme"] = raw_value.split(",")[-1]
-        elif key == "X_FORWARDED_PORT":
-            environ["SERVER_PORT"] = raw_value.split(",")[-1]
-        elif key == "COOKIE":
-            environ["HTTP_COOKIE"] += ";" + raw_value
-            continue
-
-        environ["HTTP_" + key] = raw_value
-
     environ["apig_wsgi.request_context"] = event["requestContext"]
     environ["apig_wsgi.full_event"] = event
     environ["apig_wsgi.context"] = context
