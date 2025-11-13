@@ -319,10 +319,8 @@ class V1Response(BaseResponse):
             response["headers"] = dict(self.headers)
 
         if self._should_send_binary():
-            response["isBase64Encoded"] = True
             response["body"] = b64encode(self.body.getvalue()).decode("utf-8")
         else:
-            response["isBase64Encoded"] = False
             response["body"] = self.body.getvalue().decode("utf-8")
 
         return response
