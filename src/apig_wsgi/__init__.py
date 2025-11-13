@@ -264,9 +264,7 @@ class BaseResponse:
 
     def consume(self, result: Iterable[bytes]) -> None:
         try:
-            for data in result:
-                if data:
-                    self.body.write(data)
+            pass
         finally:
             close = getattr(result, "close", None)
             if close:
